@@ -192,7 +192,11 @@ class VoiceKitService(private val context: ReactApplicationContext) {
         Log.d(TAG, "SpeechRecognizer event fired: onBeginningOfSpeech")
       }
 
-      override fun onRmsChanged(rmsdB: Float) {}
+      // The recognizer reports roughly -2 dB for silence to 10 dB for loud speech.
+      override fun onRmsChanged(rmsdB: Float) {
+        val level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
+        sendEvent("RNVoiceKit.volume-change", level.toDouble())
+      }
 
       override fun onBufferReceived(buffer: ByteArray?) {}
 

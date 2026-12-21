@@ -10,6 +10,7 @@ protocol VoiceKitServiceDelegate: AnyObject {
   func onResult(_ result: String)
   func onError(_ error: VoiceError)
   func onListeningStateChanged(_ isListening: Bool)
+  func onVolumeChanged(_ level: Float)
 }
 
 // MARK: - VoiceKitService
@@ -21,6 +22,7 @@ class VoiceKitService: NSObject, SFSpeechRecognizerDelegate {
   private let audioEngine = AVAudioEngine()
   private var lastResultTimer: Timer?
   private var lastTranscription: String?
+  private var lastVolumeSentAt: TimeInterval = 0
   private var isListening: Bool = false {
     didSet {
       delegate?.onListeningStateChanged(isListening)
@@ -122,12 +124,35 @@ class VoiceKitService: NSObject, SFSpeechRecognizerDelegate {
     let recordingFormat = inputNode.outputFormat(forBus: 0)
     inputNode.installTap(onBus: 0, bufferSize: 1024, format: recordingFormat) { [weak self] buffer, _ in
       self?.recognitionRequest?.append(buffer)
+      self?.reportVolume(of: buffer)
     }
 
     audioEngine.prepare()
     try audioEngine.start()
 
     isListening = true
+  }
+
+  /// Reports the buffer's loudness from 0 for silence to 1, about 20 times a second, mapping
+  /// -50 dBFS (a quiet room) to 0 and -10 dBFS (speaking close to the phone) to 1.
+  private func reportVolume(of buffer: AVAudioPCMBuffer) {
+    let now = Date().timeIntervalSince1970
+    guard now - lastVolumeSentAt >= 0.05, let samples = buffer.floatChannelData?[0] else { return }
+    let frameCount = Int(buffer.frameLength)
+    guard frameCount > 0 else { return }
+    lastVolumeSentAt = now
+
+    var sumOfSquares: Float = 0
+    for index in 0 ..< frameCount {
+      sumOfSquares += samples[index] * samples[index]
+    }
+    let rms = sqrt(sumOfSquares / Float(frameCount))
+    let decibels = 20 * log10(max(rms, 0.000_001))
+    let level = min(max((decibels + 50) / 40, 0), 1)
+
+    DispatchQueue.main.async { [weak self] in
+      self?.delegate?.onVolumeChanged(level)
+    }
   }
 
   private func handleError(_ error: Error?) {

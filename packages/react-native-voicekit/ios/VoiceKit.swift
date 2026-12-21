@@ -40,6 +40,13 @@ class VoiceKit: NSObject, VoiceKitServiceDelegate {
     )
   }
 
+  func onVolumeChanged(_ level: Float) {
+    VoiceKitEventEmitter.shared.sendEvent(
+      withName: "RNVoiceKit.volume-change",
+      body: level
+    )
+  }
+
   func onError(_ error: VoiceError) {
     VoiceKitEventEmitter.shared.sendEvent(
       withName: "RNVoiceKit.error",
