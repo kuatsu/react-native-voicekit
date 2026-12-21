@@ -4,6 +4,7 @@ export enum VoiceEvent {
   AvailabilityChange = 'availability-change',
   ListeningStateChange = 'listening-state-change',
   ModelDownloadProgress = 'model-download-progress',
+  VolumeChange = 'volume-change',
   Error = 'error',
 }
 
@@ -15,6 +16,8 @@ export interface VoiceEventMap extends Record<VoiceEvent, unknown[]> {
   [VoiceEvent.AvailabilityChange]: [boolean];
   [VoiceEvent.ListeningStateChange]: [boolean];
   [VoiceEvent.ModelDownloadProgress]: [number];
+  /** How loud the microphone input is, from 0 for silence to 1. */
+  [VoiceEvent.VolumeChange]: [number];
   [VoiceEvent.Error]: [VoiceError];
 }
 

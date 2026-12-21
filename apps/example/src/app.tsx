@@ -7,6 +7,7 @@ export default function App() {
   const [locale, setLocale] = useState('en-US');
   const [isLocaleInstalled, setIsLocaleInstalled] = useState(Platform.OS !== 'android');
   const [supportedLocales, setSupportedLocales] = useState<string[]>([]);
+  const [volume, setVolume] = useState(0);
 
   const { available, listening, transcript, startListening, stopListening, resetTranscript } = useVoice({
     locale,
@@ -29,6 +30,17 @@ export default function App() {
     });
   }, [locale]);
 
+  useEffect(() => {
+    if (!listening) {
+      setVolume(0);
+      return;
+    }
+    VoiceKit.addListener(VoiceEvent.VolumeChange, setVolume);
+    return () => {
+      VoiceKit.removeListener(VoiceEvent.VolumeChange, setVolume);
+    };
+  }, [listening]);
+
   const onModelDownloadProgress = useCallback((progress: number) => {
     console.log('Model download progress:', progress);
     if (progress >= 100) {
@@ -40,7 +52,11 @@ export default function App() {
   return (
     <View style={styles.container}>
       <Text>Is available: {available ? 'Yes' : 'No'}</Text>
-      <Text style={{ marginBottom: 30 }}>Is listening: {listening ? 'Yes' : 'No'}</Text>
+      <Text>Is listening: {listening ? 'Yes' : 'No'}</Text>
+      <View style={styles.meter}>
+        <View style={[styles.meterLevel, { width: `${Math.round(volume * 100)}%` }]} />
+      </View>
+      <Text style={{ marginBottom: 30 }}>Volume: {volume.toFixed(2)}</Text>
       <Dropdown
         label={`Locale${Platform.OS === 'android' ? ` (is installed: ${isLocaleInstalled ? 'yes' : 'no'})` : ''}`}
         data={supportedLocales.map((l) => ({ label: l, value: l }))}
@@ -117,6 +133,17 @@ const styles = StyleSheet.create({
   },
   dropdown: {
     width: '100%',
+  },
+  meter: {
+    backgroundColor: '#ddd',
+    borderRadius: 5,
+    height: 10,
+    overflow: 'hidden',
+    width: '100%',
+  },
+  meterLevel: {
+    backgroundColor: 'lightblue',
+    height: '100%',
   },
   resultTextarea: {
     borderColor: '#aaa',
